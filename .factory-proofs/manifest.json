@@ -1,0 +1,113 @@
+{
+  "attempt": 2,
+  "by": "review 3",
+  "entries": [
+    {
+      "command": "npm run tx editor:build && cd packages/editor-mobile && (test \"$(uname)\" = Darwin || PLAYWRIGHT_SKIP_BROWSER_GC=1 node_modules/.bin/playwright install chromium) && node_modules/.bin/playwright test reopen.test.js --grep 'paragraph|numbered list|range' --workers=1",
+      "kind": "bug",
+      "name": "Restore paragraph and list carets",
+      "variants": [
+        "C1",
+        "C2",
+        "C7"
+      ]
+    },
+    {
+      "command": "npm run tx editor:build && cd packages/editor-mobile && (test \"$(uname)\" = Darwin || PLAYWRIGHT_SKIP_BROWSER_GC=1 node_modules/.bin/playwright install chromium) && node_modules/.bin/playwright test reopen.test.js --grep 'regular scroll|invalid' --workers=1",
+      "kind": "keeps-working",
+      "name": "Keep the regular note scroll offset",
+      "variants": [
+        "C3",
+        "C6"
+      ]
+    },
+    {
+      "command": "node native-session.cjs scroll",
+      "kind": "bug",
+      "name": "Native tab session scroll",
+      "variants": [
+        "C4",
+        "C5"
+      ]
+    },
+    {
+      "command": "node native-session.cjs selection",
+      "kind": "bug",
+      "name": "Native tab session selection",
+      "variants": [
+        "C4",
+        "C5"
+      ]
+    },
+    {
+      "command": "node native-session.cjs bridge",
+      "kind": "bug",
+      "name": "Native tab session bridge",
+      "variants": [
+        "C4",
+        "C5"
+      ]
+    },
+    {
+      "command": "node native-session.cjs normal",
+      "kind": "keeps-working",
+      "name": "Native tab session normal",
+      "variants": [
+        "C5"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "executable": false,
+      "path": "files/native-session.cjs",
+      "sha256": "76aa0303d1d842a46fb085c074bac276fb241dcf33455cc89464af3fce959466"
+    },
+    {
+      "executable": false,
+      "path": "files/packages/editor-mobile/__e2e__/reopen.test.js",
+      "sha256": "b561f1505d08c8110a81d9760b9ab304d6b2f0321575f46959f1b6592a16ce4c"
+    }
+  ],
+  "install": "npm ci && npm run bootstrap",
+  "plan": {
+    "base": "f143991d5972faa2c005762e9cc49e67ec7fe62d",
+    "machines": [
+      {
+        "commit": "f143991d5972faa2c005762e9cc49e67ec7fe62d",
+        "entries": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "id": "base",
+        "install": true,
+        "node": "22.20.0",
+        "python": ""
+      },
+      {
+        "commit": "dec68c4724ea0aa2d9fd38f64edf14797e14d3cd",
+        "entries": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "id": "branch",
+        "install": true,
+        "node": "22.20.0",
+        "python": ""
+      }
+    ]
+  },
+  "setup": {
+    "runsOn": "ubuntu-latest",
+    "steps": []
+  },
+  "timeoutMinutes": 30
+}

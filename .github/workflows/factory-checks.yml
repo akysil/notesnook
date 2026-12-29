@@ -1,0 +1,102 @@
+# Written by the open-source factory (npm run prove / review): never part of a PR.
+name: factory-proofs
+on:
+  push:
+    branches: ['factory-checks/**']
+permissions:
+  contents: read
+jobs:
+  proofs:
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 278
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{"commit":"f143991d5972faa2c005762e9cc49e67ec7fe62d","entries":",0,1,2,3,4,5,","id":"base","install":"yes","node":"22.20.0","python":""},{"commit":"dec68c4724ea0aa2d9fd38f64edf14797e14d3cd","entries":",0,1,2,3,4,5,","id":"branch","install":"yes","node":"22.20.0","python":""}]
+    env:
+      FP_BASE_BRANCH: "master"
+      FP_BRANCH: dec68c4724ea0aa2d9fd38f64edf14797e14d3cd
+      FP_COMMIT: ${{ matrix.commit }}
+      FP_INSTALL: ${{ matrix.install }}
+      FP_MANIFEST: 49867f0f0e199c8f1bc55d7ede67158c4115ea7e5f53891e7882b46411fce3b6
+      FP_TIMEOUT: '1800'
+      FP_VERSION: ${{ matrix.id }}
+      NX_DAEMON: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: this version
+        run: |
+          mkdir -p "$RUNNER_TEMP/fc/res" "$RUNNER_TEMP/fc/proofs"
+          git ls-tree -r -z HEAD .factory-proofs/ | while IFS= read -r -d '' row; do
+            meta=${row%%$'\t'*}; path=${row#*$'\t'}; to="$RUNNER_TEMP/fc/proofs/${path#.factory-proofs/}"
+            mkdir -p "$(dirname -- "$to")"
+            git cat-file blob "${meta##* }" > "$to"
+            case $meta in 100755*) chmod +x "$to";; esac
+          done
+          [ "$(sha256sum < "$RUNNER_TEMP/fc/proofs/manifest.json" | cut -d' ' -f1)" = "$FP_MANIFEST" ]
+          git checkout --quiet --detach "$FP_COMMIT"
+          git update-ref "refs/remotes/origin/$FP_BASE_BRANCH" f143991d5972faa2c005762e9cc49e67ec7fe62d
+          git symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$FP_BASE_BRANCH"
+          git config --global user.name "$(git log -1 --format=%an)"
+          git config --global user.email "$(git log -1 --format=%ae)"
+          git fetch --quiet --force --tags https://github.com/streetwriters/notesnook || echo "upstream's tags could not be fetched"
+          echo "$FP_VERSION: $(git rev-parse HEAD), tree $(git rev-parse 'HEAD^{tree}')"
+          cat > "$RUNNER_TEMP/fc/setup.sh" <<'FACTORY_EOF'
+          i=$1
+          r="$RUNNER_TEMP/fc/res"
+          echo "$FS_CMD" | base64 -d > "$RUNNER_TEMP/fc/setup-$i.sh"
+          unset FS_CMD
+          bash --noprofile --norc -eo pipefail "$RUNNER_TEMP/fc/setup-$i.sh" 2>&1 | tee "$r/setup-$i.out"
+          c=${PIPESTATUS[0]}
+          echo "$c" > "$r/setup-$i.code"
+          [ "$c" -eq 0 ] || echo "::warning::setup step failed (exit $c)"
+          exit 0
+          FACTORY_EOF
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: package managers
+        run: corepack enable || true
+      - name: install
+        if: ${{ !cancelled() }}
+        timeout-minutes: 65
+        run: bash "$RUNNER_TEMP/fc/proofs/run.sh" install
+      - name: "proof 1: Restore paragraph and list carets"
+        if: ${{ !cancelled() && contains(matrix.entries, ',0,') }}
+        timeout-minutes: 35
+        run: bash "$RUNNER_TEMP/fc/proofs/run.sh" 0
+      - name: "proof 2: Keep the regular note scroll offset"
+        if: ${{ !cancelled() && contains(matrix.entries, ',1,') }}
+        timeout-minutes: 35
+        run: bash "$RUNNER_TEMP/fc/proofs/run.sh" 1
+      - name: "proof 3: Native tab session scroll"
+        if: ${{ !cancelled() && contains(matrix.entries, ',2,') }}
+        timeout-minutes: 35
+        run: bash "$RUNNER_TEMP/fc/proofs/run.sh" 2
+      - name: "proof 4: Native tab session selection"
+        if: ${{ !cancelled() && contains(matrix.entries, ',3,') }}
+        timeout-minutes: 35
+        run: bash "$RUNNER_TEMP/fc/proofs/run.sh" 3
+      - name: "proof 5: Native tab session bridge"
+        if: ${{ !cancelled() && contains(matrix.entries, ',4,') }}
+        timeout-minutes: 35
+        run: bash "$RUNNER_TEMP/fc/proofs/run.sh" 4
+      - name: "proof 6: Native tab session normal"
+        if: ${{ !cancelled() && contains(matrix.entries, ',5,') }}
+        timeout-minutes: 35
+        run: bash "$RUNNER_TEMP/fc/proofs/run.sh" 5
+      - name: results
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/fc/res"
+          ls -la "$RUNNER_TEMP/fc/res"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proofs-${{ matrix.id }}
+          path: ${{ runner.temp }}/fc/res
+          retention-days: 7

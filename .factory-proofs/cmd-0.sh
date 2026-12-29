@@ -1,0 +1,1 @@
+npm run tx editor:build && cd packages/editor-mobile && (test "$(uname)" = Darwin || PLAYWRIGHT_SKIP_BROWSER_GC=1 node_modules/.bin/playwright install chromium) && node_modules/.bin/playwright test reopen.test.js --grep 'paragraph|numbered list|range' --workers=1
